@@ -1,0 +1,8 @@
+proxy/config.json
+gapps-source/
+gapps-root/
+kernel/output/
+*.tar
+*.mp4
+apps/*.apk
+devices/

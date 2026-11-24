@@ -1,0 +1,10 @@
+{
+  "log": {"level": "warn", "timestamp": true},
+  "dns": {
+    "servers": [{"type": "https", "tag": "remote-dns", "server": "1.1.1.1", "detour": "upstream"}],
+    "final": "remote-dns", "strategy": "ipv4_only"
+  },
+  "inbounds": [{"type": "tun", "tag": "phone-tun", "interface_name": "proxy0", "address": ["172.30.255.1/30"], "mtu": 1500, "auto_route": false, "dns_mode": "disabled"}],
+  "outbounds": [{"type": "socks", "tag": "upstream", "server": "", "server_port": 1080, "version": "5", "username": "", "password": "", "bind_interface": "eth0"}],
+  "route": {"default_interface": "eth0", "rules": [{"port": 53, "action": "hijack-dns"}], "final": "upstream"}
+}

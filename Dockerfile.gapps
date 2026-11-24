@@ -1,0 +1,10 @@
+FROM local/redroid-wsl-kernel-builder AS gapps
+COPY gapps-source/common/proprietary/ /stage/system/
+COPY gapps-source/x86_64/proprietary/product/priv-app/GmsCore/ /stage/system/product/priv-app/GmsCore/
+COPY gapps-source/x86_64/proprietary/product/priv-app/Phonesky/ /stage/system/product/priv-app/Phonesky/
+COPY prepare-gapps.py /prepare-gapps.py
+COPY apps/Chrome.apk /stage/system/product/app/Chrome/Chrome.apk
+RUN python3 /prepare-gapps.py
+FROM local/redroid-b12:12-amd64
+COPY --from=gapps --chown=0:0 /stage/system/ /system/
+COPY --chown=0:0 --chmod=0644 apps/libcutils-memfd.so /system/lib64/libcutils.so

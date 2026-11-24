@@ -1,0 +1,15 @@
+*
+!Dockerfile.gapps
+!prepare-gapps.py
+!apps/
+apps/*
+!apps/Chrome.apk
+!apps/libcutils-memfd.so
+!gapps-source/
+gapps-source/*
+!gapps-source/common/
+!gapps-source/x86_64/
+gapps-source/common/*
+!gapps-source/common/proprietary/
+gapps-source/x86_64/*
+!gapps-source/x86_64/proprietary/
