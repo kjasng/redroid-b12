@@ -42,8 +42,11 @@ function Invoke-PhoneShell {
     if ($LASTEXITCODE) { throw "Android command failed: $($args -join ' ')" }
 }
 if ($Quality -eq 'fast') {
-    Invoke-PhoneShell wm size 720x1280
-    Invoke-PhoneShell wm density 320
+    $profile = Get-PhoneProfile $device
+    $fastSize = if ($profile.FastSize) { $profile.FastSize } else { '720x1280' }
+    $fastDensity = if ($profile.FastDensity) { $profile.FastDensity } else { '320' }
+    Invoke-PhoneShell wm size $fastSize
+    Invoke-PhoneShell wm density $fastDensity
 } else {
     Invoke-PhoneShell wm size reset
     Invoke-PhoneShell wm density reset
@@ -51,14 +54,30 @@ if ($Quality -eq 'fast') {
 foreach ($setting in @('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale')) {
     Invoke-PhoneShell settings put global $setting 0.5
 }
-$options = @('-s', $serial, '--window-title', $DeviceName, '--max-fps=30', '--video-codec=h264', '--video-bit-rate=4M', '--video-buffer=0')
-if ($Quality -eq 'fast') { $options += '--max-size=1280' }
+$options = @('-s', $serial, '--window-title', $DeviceName, '--max-fps=30', '--video-codec=h264', '--video-bit-rate=4M', '--video-buffer=0', '--keyboard=sdk', '--mouse=sdk')
+if ($Quality -eq 'fast') { $options += "--max-size=$(($fastSize -split 'x')[1])" }
 if ($NoAudio) { $options += '--no-audio' } else { $options += '--audio-codec=aac' }
 if ($TestSeconds -gt 0) { $options += @('--no-window', "--time-limit=$TestSeconds", "--record=$PSScriptRoot\scrcpy-performance-check.mp4") }
 if ($DetachViewer) {
     # Start-Process on Windows needs explicit quoting for arguments containing spaces.
     $quoted = $options | ForEach-Object { '"' + $_ + '"' }
-    $viewer = Start-Process -FilePath $scrcpy -ArgumentList $quoted -PassThru
+    $logDirectory = Join-Path $env:LOCALAPPDATA 'RedroidB12\logs'
+    $null = New-Item -ItemType Directory -Force $logDirectory
+    $log = Join-Path $logDirectory ("scrcpy-$DeviceName-" + [Guid]::NewGuid().ToString('N'))
+    $viewer = Start-Process -FilePath $scrcpy -ArgumentList $quoted -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.out.log" -RedirectStandardError "$log.err.log"
+    $null = $viewer.Handle
+    $deadline = (Get-Date).AddSeconds(20)
+    do {
+        $viewer.Refresh()
+        if ($viewer.HasExited) {
+            $detail = Get-Content "$log.err.log" -Raw -ErrorAction SilentlyContinue
+            throw "Phone viewer exited before opening. $detail"
+        }
+        if ($viewer.MainWindowHandle -ne [IntPtr]::Zero) { break }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+    if ($viewer.MainWindowHandle -eq [IntPtr]::Zero) { $viewer.Kill(); throw "Phone viewer did not open. See $log.err.log" }
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -File `"$PSScriptRoot\viewer-toolbar.ps1`" -DeviceName $DeviceName -ViewerProcessId $($viewer.Id)"
     Write-Host "Opened phone window (PID $($viewer.Id))."
 } else {
     & $scrcpy @options

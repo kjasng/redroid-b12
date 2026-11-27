@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('Create','Start','Close','Shutdown','Status','TestProxy','Chrome')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Create','Start','Close','Shutdown','Delete','Status','TestProxy','Chrome')][string]$Action,
     [ValidateSet('fast','full')][string]$Quality = 'fast',
     [switch]$NoAudio,
     [string]$StatusFile,
@@ -45,7 +45,7 @@ function Close-Viewer {
     Write-Host 'Phone window closed. Android and Docker keep running.'
 }
 try {
-    $device = Set-PhoneDevice $DeviceName
+    if ($Action -ne 'Status') { $device = Set-PhoneDevice $DeviceName }
     switch ($Action) {
         'Create' {
             $null = Get-PhoneProxy
@@ -60,6 +60,20 @@ try {
             Write-Host 'Android and proxy are healthy. Phone window opened.'
         }
         'Close' { Close-Viewer }
+        'Delete' {
+            Ensure-Docker
+            Close-Viewer
+            # Compose ownership was checked by Ensure-Docker. Remove only this
+            # device's containers, network and persistent data volume.
+            Invoke-Docker @('compose','down','--volumes')
+            if ($DeviceName -eq 'redroid-b12' -and $device.Project -eq 'redroid-b12') {
+                $null = New-Item -ItemType Directory -Force "$PSScriptRoot\devices"
+                $null = New-Item -ItemType File -Force "$PSScriptRoot\devices\.b12-deleted"
+            } else {
+                Remove-Item -LiteralPath "$PSScriptRoot\devices\$DeviceName" -Recurse -Force
+            }
+            Write-Host 'Device and its saved Android data deleted.'
+        }
         'TestProxy' { Test-PhoneProxy }
         'Chrome' {
             Ensure-Docker
@@ -73,14 +87,12 @@ try {
             }
         }
         'Shutdown' {
-            $running = Test-Docker
-            foreach ($saved in @(Get-PhoneDevices)) {
-                $device = Set-PhoneDevice $saved.Name
-                Close-Viewer
-                if ($running) { Invoke-Docker @('compose','stop') }
+            Close-Viewer
+            if (Test-Docker) {
+                Ensure-Docker
+                Invoke-Docker @('compose','stop')
             }
-            Invoke-Docker @('desktop','stop')
-            Write-Host 'Android stopped and Docker Desktop shut down. Phone data is saved.'
+            Write-Host 'Device and its proxy stopped. Phone data is saved.'
         }
         'Status' {
             $devices = @()
@@ -88,6 +100,25 @@ try {
             $dockerRunning = Test-Docker
             if ($dockerRunning) {
                 $message = 'Docker engine is running.'
+            }
+            $containers = @{}
+            if ($dockerRunning) {
+                $rows = & docker ps -a --format '{{json .}}'
+                if ($LASTEXITCODE) { throw 'Could not discover Docker devices.' }
+                foreach ($line in $rows) {
+                    $container = $line | ConvertFrom-Json
+                    $containers[$container.Names] = $container
+                }
+            }
+            function Get-DeviceStatus($name) {
+                if (-not $dockerRunning) { return 'Stopped' }
+                if (-not $containers.ContainsKey($name)) { return 'Not created' }
+                switch ($containers[$name].State) {
+                    'running' { return 'Running' }
+                    'restarting' { return 'Restarting' }
+                    'paused' { return 'Paused' }
+                    default { return 'Stopped' }
+                }
             }
             $devices = @(foreach ($saved in @(Get-PhoneDevices)) {
                 $null = Set-PhoneDevice $saved.Name
@@ -98,18 +129,16 @@ try {
                 } catch { }
                         [pscustomobject]@{
                             Name = $saved.Name
-                            Type = 'Android 12 / OPPO PFTM20'
+                            Type = (Get-PhoneProfile $saved).Label
                             Proxy = $proxyAddress
+                            Status = Get-DeviceStatus $saved.Name
                         }
             })
             if ($dockerRunning) {
-                $rows = & docker ps -a --format '{{json .}}'
-                if ($LASTEXITCODE) { throw 'Could not discover Docker devices.' }
-                foreach ($line in $rows) {
-                    $container = $line | ConvertFrom-Json
+                foreach ($container in $containers.Values) {
                     if ($container.Names -in $devices.Name) { continue }
                     if ($container.Command -match '^"?/init(?:\s|"|$)' -or $container.Labels -match 'com.docker.compose.service=android(?:,|$)') {
-                        $devices += [pscustomobject]@{ Name = $container.Names; Type = 'Android (existing Docker)'; Proxy = 'Not configured in this panel' }
+                        $devices += [pscustomobject]@{ Name = $container.Names; Type = 'Android (existing Docker)'; Proxy = 'Not configured in this panel'; Status = Get-DeviceStatus $container.Names }
                     }
                 }
             }
@@ -118,7 +147,7 @@ try {
                 [IO.File]::WriteAllText($StatusFile, $snapshot, (New-Object Text.UTF8Encoding($false)))
             } else {
                 Write-Host $message
-                $devices | Format-Table Name, Type, Proxy -AutoSize
+                $devices | Format-Table Name, Type, Proxy, Status -AutoSize
             }
         }
     }

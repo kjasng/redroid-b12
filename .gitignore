@@ -6,3 +6,4 @@ kernel/output/
 *.mp4
 apps/*.apk
 devices/
+gapps14-source/

@@ -3,8 +3,8 @@ services:
   android:
     build:
       context: .
-      dockerfile: Dockerfile.gapps
-    image: local/redroid-b12:12-gapps
+      dockerfile: ${PHONE_DOCKERFILE:-Dockerfile.gapps}
+    image: ${PHONE_IMAGE:-local/redroid-b12:12-gapps}
     platform: linux/amd64
     container_name: ${PHONE_NAME:-redroid-b12}
     privileged: true

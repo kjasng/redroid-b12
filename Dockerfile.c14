@@ -1,0 +1,12 @@
+FROM local/redroid-wsl-kernel-builder AS packages
+COPY gapps14-source/common/proprietary/ /stage/system/
+COPY gapps14-source/x86_64/proprietary/ /stage/system/
+COPY apps/Chrome.apk /stage/system/product/app/Chrome/Chrome.apk
+COPY prepare-c14.py /prepare-c14.py
+RUN python3 /prepare-c14.py
+FROM redroid/redroid:14.0.0-latest@sha256:11d58a64bfbde2253d1cce81bff409ff58174980222d1bada232d9ef59181191
+COPY --from=packages --chown=0:0 /stage/system/ /system/
+LABEL org.opencontainers.image.title="Global C-14 / Samsung SM-S906U1" \
+      org.opencontainers.image.description="Android 14 Redroid x86_64 with observed Global C-14 identity, Google apps and Chrome; not Samsung firmware"
+ENTRYPOINT ["/init", "qemu=1", "androidboot.hardware=redroid", "ro.product.brand=samsung", "ro.product.manufacturer=samsung", "ro.product.model=SM-S906U1", "ro.product.name=g0quew", "ro.product.device=g0q", "ro.build.fingerprint=samsung/g0quew/g0q:14/UP1A.231005.007/S906U1UES7EXK9:user/release-keys"]
+CMD ["androidboot.use_memfd=1", "androidboot.redroid_width=1080", "androidboot.redroid_height=2340", "androidboot.redroid_dpi=450", "androidboot.redroid_fps=30", "androidboot.redroid_gpu_mode=guest"]

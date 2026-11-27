@@ -1,4 +1,5 @@
-param([string]$DeviceName = 'redroid-b12', [switch]$SmokeTest, [switch]$VerifyList)
+param([string]$DeviceName = 'redroid-b12', [switch]$SmokeTest, [switch]$VerifyList,
+    [ValidateSet('List','InstallApk','Chrome','Gmail')][string]$InitialAction = 'List')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -42,7 +43,7 @@ Add-AppButton 'Refresh' 20 100 { Start-AppAction 'List' }
 Add-AppButton 'Open selected' 130 140 {
     if ($grid.CurrentRow) { Start-AppAction 'Open' -Package $grid.CurrentRow.Cells[0].Value }
 }
-Add-AppButton 'Install APK...' 280 140 {
+function Select-AppApk {
     $picker = New-Object Windows.Forms.OpenFileDialog
     $picker.Filter = 'Android APK (*.apk)|*.apk'
     $picker.Multiselect = $true
@@ -50,7 +51,9 @@ Add-AppButton 'Install APK...' 280 140 {
     if ($picker.ShowDialog($window) -eq 'OK') { Start-AppAction 'Install' -Files $picker.FileNames }
     $picker.Dispose()
 }
+Add-AppButton 'Install APK...' 280 140 { Select-AppApk }
 Add-AppButton 'Install Chrome' 430 140 { Start-AppAction 'Install' -Files @("$PSScriptRoot\apps\Chrome.apk") }
+Add-AppButton 'Install Gmail' 580 140 { Start-AppAction 'Install' -Files @("$PSScriptRoot\apps\Gmail.apk") }
 $status = New-Object Windows.Forms.Label
 $status.SetBounds(20, 470, 700, 60)
 $status.Anchor = 'Bottom, Left, Right'
@@ -103,7 +106,14 @@ $timer.Add_Tick({
         $window.Close()
     } elseif ($ok -and $action -eq 'Install') { Start-AppAction 'List' }
 })
-$window.Add_Shown({ Start-AppAction 'List' })
+$window.Add_Shown({
+    switch ($InitialAction) {
+        'InstallApk' { Select-AppApk; if (-not $script:appJob) { Start-AppAction 'List' } }
+        'Chrome' { Start-AppAction 'Install' -Files @("$PSScriptRoot\apps\Chrome.apk") }
+        'Gmail' { Start-AppAction 'Install' -Files @("$PSScriptRoot\apps\Gmail.apk") }
+        default { Start-AppAction 'List' }
+    }
+})
 $window.Add_FormClosing({ if ($script:appJob) { $_.Cancel = $true; $status.Text = 'Wait for the current action to finish.' } })
 if ($SmokeTest) { Write-Output 'Apps window constructed.'; $window.Dispose(); $timer.Dispose(); exit 0 }
 $timer.Start()

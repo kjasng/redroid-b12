@@ -1,0 +1,14 @@
+{
+  "b12": {
+    "Label": "B-12 / Android 12 / OPPO PFTM20",
+    "Image": "local/redroid-b12:12-gapps",
+    "Dockerfile": "Dockerfile.gapps"
+  },
+  "global-c14": {
+    "Label": "Global C-14 / Android 14 / Samsung SM-S906U1",
+    "Image": "local/redroid-global-c14:14-gapps",
+    "Dockerfile": "Dockerfile.c14",
+    "FastSize": "720x1560",
+    "FastDensity": "300"
+  }
+}

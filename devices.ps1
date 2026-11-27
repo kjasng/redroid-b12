@@ -1,5 +1,16 @@
+function Get-PhoneProfiles {
+    return Get-Content -Raw "$PSScriptRoot\profiles.json" | ConvertFrom-Json
+}
+function Get-PhoneProfile($Device) {
+    $key = if ($Device.Profile) { $Device.Profile } else { 'b12' }
+    $profile = (Get-PhoneProfiles).PSObject.Properties[$key]
+    if (-not $profile) { throw 'Unknown device profile.' }
+    return $profile.Value
+}
 function Get-PhoneDevices {
-    [pscustomobject]@{ Name = 'redroid-b12'; Project = 'redroid-b12'; Port = 5555; ProxyPath = "$PSScriptRoot\proxy\config.json" }
+    if (-not (Test-Path "$PSScriptRoot\devices\.b12-deleted")) {
+        [pscustomobject]@{ Name = 'redroid-b12'; Project = 'redroid-b12'; Port = 5555; ProxyPath = "$PSScriptRoot\proxy\config.json" }
+    }
     Get-ChildItem "$PSScriptRoot\devices\*\device.json" -ErrorAction SilentlyContinue | ForEach-Object {
         Get-Content -Raw $_.FullName | ConvertFrom-Json
     }
@@ -11,9 +22,13 @@ function Set-PhoneDevice([string]$Name = 'redroid-b12') {
     $env:PHONE_PROJECT = $device[0].Project
     $env:PHONE_PORT = [string]$device[0].Port
     $env:PHONE_PROXY_PATH = $device[0].ProxyPath.Replace('\', '/')
+    $profile = Get-PhoneProfile $device[0]
+    $env:PHONE_IMAGE = $profile.Image
+    $env:PHONE_DOCKERFILE = $profile.Dockerfile
     return $device[0]
 }
-function New-PhoneDevice([string]$Name, $Config) {
+function New-PhoneDevice([string]$Name, $Config, [string]$Profile = 'b12') {
+    $null = Get-PhoneProfile ([pscustomobject]@{ Profile = $Profile })
     if ($Name -cnotmatch '^[a-z][a-z0-9-]{0,39}$' -or $Name.EndsWith('-proxy')) {
         throw 'Use 1-40 lowercase letters, numbers or hyphens, starting with a letter. The suffix -proxy is reserved.'
     }
@@ -32,7 +47,7 @@ function New-PhoneDevice([string]$Name, $Config) {
         while ($port -in $usedPorts) { $port++ }
         if ($port -gt 65535) { throw 'No available ADB port.' }
         $null = New-Item -ItemType Directory -Path $directory -Force
-        $device = [pscustomobject]@{ Name = $Name; Project = "phone-$Name"; Port = $port; ProxyPath = "$directory\proxy.json" }
+        $device = [pscustomobject]@{ Name = $Name; Project = "phone-$Name"; Port = $port; ProxyPath = "$directory\proxy.json"; Profile = $Profile }
         try {
             [IO.File]::WriteAllText($device.ProxyPath, ($Config | ConvertTo-Json -Depth 30), (New-Object Text.UTF8Encoding($false)))
             [IO.File]::WriteAllText("$directory\device.json", ($device | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))

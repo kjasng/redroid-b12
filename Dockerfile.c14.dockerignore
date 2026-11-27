@@ -1,0 +1,14 @@
+*
+!Dockerfile.c14
+!prepare-c14.py
+!gapps14-source/
+gapps14-source/*
+!gapps14-source/common/
+!gapps14-source/x86_64/
+gapps14-source/common/*
+!gapps14-source/common/proprietary/
+gapps14-source/x86_64/*
+!gapps14-source/x86_64/proprietary/
+!apps/
+apps/*
+!apps/Chrome.apk

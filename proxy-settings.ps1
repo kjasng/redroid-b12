@@ -93,6 +93,22 @@ function Show-ProxySettings {
     $save.SetBounds(510, 145, 110, 32)
     if ($NewDevice) { $save.Top += 45; $save.Text = 'Create' }
     $dialog.Controls.Add($save)
+    if ($NewDevice) {
+        $dialog.Height += 45
+        $note.Top += 45
+        $save.Top += 45
+        $profileLabel = New-Object System.Windows.Forms.Label
+        $profileLabel.Text = 'Profile'
+        $profileLabel.SetBounds(20, 140, 95, 25)
+        $dialog.Controls.Add($profileLabel)
+        $profileBox = New-Object System.Windows.Forms.ComboBox
+        $profileBox.DropDownStyle = 'DropDownList'
+        $profileBox.SetBounds(120, 137, 500, 28)
+        $profileKeys = @((Get-PhoneProfiles).PSObject.Properties.Name)
+        foreach ($key in $profileKeys) { $null = $profileBox.Items.Add((Get-PhoneProfiles).PSObject.Properties[$key].Value.Label) }
+        $profileBox.SelectedIndex = 0
+        $dialog.Controls.Add($profileBox)
+    }
     $save.Add_Click({
         try {
             $parsed = ConvertFrom-PhoneProxyUrl $fields.Proxy.Text
@@ -106,7 +122,7 @@ function Show-ProxySettings {
             $p.password = $parsed.password
             $json = $config | ConvertTo-Json -Depth 30
             if ($NewDevice) {
-                $dialog.Tag = (New-PhoneDevice -Name $fields.Name.Text.Trim() -Config $config).Name
+                $dialog.Tag = (New-PhoneDevice -Name $fields.Name.Text.Trim() -Config $config -Profile $profileKeys[$profileBox.SelectedIndex]).Name
             } else {
                 [IO.File]::WriteAllText($path, $json, (New-Object Text.UTF8Encoding($false)))
             }

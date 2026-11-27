@@ -19,27 +19,45 @@ Open `control-panel.cmd` or the desktop shortcut **Local B-12 Control Panel**.
 - **Create**: requires a unique name and one complete SOCKS5 proxy URL,
   then prepares a separate Android container, proxy sidecar, persistent data
   volume and localhost ADB port. Names use lowercase letters, digits and hyphens.
-  Select a device in the table before Start, Close, Proxy settings or Open Chrome.
-- **Start / Open**: starts Docker, waits for Android and the proxy, reconnects ADB,
-  and opens one scrcpy window with the selected display/audio options.
-- **Close window**: closes only this phone's scrcpy windows; Android and Docker
+  Use each device row's **Open**, **Config**, and **three-dot menu** controls.
+  The Create dialog also has a **Profile** selector. Image definitions live in
+  `profiles.json`; each device saves its selected profile independently. Older
+  device records without a profile continue to use B-12.
+  **Global C-14** uses Android 14 with Samsung SM-S906U1 identity and a physical
+  1080 x 2340 / 450 DPI display. Source properties and image details are documented
+  in `GLOBAL-C14.md`.
+- **Open** (device row): starts Docker, waits for Android and the proxy, reconnects ADB,
+  and opens just the scrcpy phone window (no command window), using a 720-pixel
+  wide display with the profile's aspect ratio and AAC audio enabled.
+- **Close viewer** (row menu): closes only this phone's scrcpy windows; Android and Docker
   keep running.
-- **Shutdown**: stops the phone and proxy, then stops Docker Desktop. Other Docker
-  workloads also stop because this turns off the Docker engine.
+- **Shutdown device** (row menu or viewer toolbar): stops only that phone and its
+  proxy, preserving data. Docker Desktop and other devices keep running.
+- Each phone viewer opens a companion toolbar with **Install APK**, **Apps**,
+  **Install Gmail**, **Install Chrome**, and **Shutdown device**. It follows the
+  phone window, docked flush to its right edge at the same height, and closes when
+  the viewer exits. It minimizes with the phone. Installation targets that phone.
 - Closing the control panel itself leaves the phone and Docker running.
-- **Proxy settings***: one **Proxy** input accepts
+- **Delete machine** (row menu): after confirmation, removes the selected saved device's
+  Android/proxy containers, persistent Android data, and device configuration.
+  This also removes its installed apps and accounts. Docker must be available;
+  the action starts Docker if needed. Other device data is preserved.
+- **Config** (device row): one **Proxy** input accepts
   `socks5h://username:password@host:port` or `socks5h://host:port`.
   The app parses credentials, host and port automatically. Percent-encode special
   characters in credentials, such as `%40` for `@`. The URL is masked with a
   **Show proxy URL** checkbox. Save takes effect on the next Start.
-- **Test proxy**: checks authentication and HTTPS connectivity, showing the exit IP.
-- **Open Chrome**: opens the preinstalled Chrome browser. Chrome is included in
+- **Test proxy** (row menu): checks authentication and HTTPS connectivity, showing the exit IP.
+- **Open Chrome** (row menu): opens the preinstalled Chrome browser. Chrome is included in
   the Docker image, including for fresh data volumes, with no Google sign-in
   required. The standalone x86_64 APK and verification details are in `apps/`.
-- **Apps / Install**: opens a window for the selected device showing installed
+- **Apps / Install APK** (row menu): opens a window for that device showing installed
   package IDs and System/Installed type. **Install APK...** installs a local APK;
   multiple selections must be the base and split APKs of a single application.
   **Install Chrome** uses the bundled APK without Play Store or account sign-in.
+  **Install Gmail** installs the bundled Gmail APK on the selected device. After
+  installation, select `com.google.android.gm` and click **Open selected** to set
+  up your mail account.
   **Open selected** launches apps with launcher activities. Start the device first.
   Installation runs in the background and only affects the selected device.
 
@@ -57,10 +75,21 @@ Proxy server addresses may be IPv4 or hostnames resolving to IPv4.
 Actions run in a separate process to keep the GUI responsive. The panel shows a
 short status message with no log box; diagnostic files are under
 `%LOCALAPPDATA%\RedroidB12\logs`.
-The device table shows **Name**, **Type**, and the saved **Proxy** endpoint for
+The device table shows **Name**, **Type**, the saved **Proxy** endpoint and **Status** for
 saved devices and discovered existing Android containers. The proxy sidecar belongs to the
 phone and is not a separate device. Refresh status reloads the table, as do
-Create, Start, and Shutdown. Proxy credentials are never included in the table.
+Create, Start, Shutdown, and Delete. Status shows Running, Stopped or Not created,
+and displays in-progress actions such as Starting and Shutting down immediately.
+Proxy credentials are never included in the table.
+Use the left-hand checkboxes to select multiple devices. **Select all**, the
+**All** column header, or **Ctrl+A** selects every row; **Clear selection** or
+**Esc** clears the checks. Clicking a checkbox or device name toggles selection;
+Shift-click selects a range. Space toggles highlighted rows. Selection remains
+available during background status refreshes. Checks survive refreshes. **Selected actions** opens, closes
+viewers, shuts down, or deletes the checked devices in sequence. Bulk deletion
+requires one confirmation listing the targeted devices; failures are reported
+by name while the remaining queued devices are processed. Row actions still
+target only their own device.
 New profiles and their private proxy settings are stored under `devices/<name>/`.
 The existing `redroid-b12` keeps its original data volume and port 5555.
 Externally created Android containers are listed but require a saved profile to
